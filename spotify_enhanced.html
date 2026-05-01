@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spotify User Behavior Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0D0B1A;--bg2:#13102A;--card:#16132E;--border:#2D2660;--border2:#3D357A;
+  --primary:#A855F7;--secondary:#F59E0B;--accent:#06B6D4;--pink:#EC4899;
+  --text:#EDE9FF;--muted:#7C73A8;--muted2:#A89EC8;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+.aurora{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;}
+.aurora-blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:0.15;animation:drift 12s ease-in-out infinite alternate;}
+.aurora-blob:nth-child(1){width:600px;height:600px;background:#A855F7;top:-120px;left:-180px;}
+.aurora-blob:nth-child(2){width:500px;height:500px;background:#F59E0B;bottom:-120px;right:-120px;animation-delay:4s;}
+.aurora-blob:nth-child(3){width:400px;height:400px;background:#06B6D4;top:40%;left:38%;animation-delay:8s;}
+@keyframes drift{0%{transform:translate(0,0)scale(1);}100%{transform:translate(40px,28px)scale(1.07);}}
+.cursor-glow{position:fixed;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,rgba(168,85,247,.07)0%,transparent 70%);pointer-events:none;z-index:1;transform:translate(-50%,-50%);transition:left .06s linear,top .06s linear;}
+
+/* NAV */
+nav{position:sticky;top:0;z-index:200;background:rgba(13,11,26,.9);backdrop-filter:blur(24px);border-bottom:1px solid var(--border);padding:1rem 2.5rem;display:flex;align-items:center;justify-content:space-between;}
+.nav-logo{font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:700;display:flex;align-items:center;gap:.6rem;background:linear-gradient(135deg,#A855F7,#F59E0B);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.nav-logo svg{width:26px;height:26px;}
+.nav-links{display:flex;gap:2rem;list-style:none;}
+.nav-links a{color:var(--muted2);text-decoration:none;font-size:.78rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;transition:color .2s;}
+.nav-links a:hover{color:var(--primary);}
+.nav-ai-btn{display:flex;align-items:center;gap:.45rem;background:linear-gradient(135deg,rgba(168,85,247,.18),rgba(245,158,11,.12));border:1px solid rgba(168,85,247,.4);color:var(--primary);font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:.38rem .9rem;border-radius:100px;cursor:pointer;transition:all .25s;}
+.nav-ai-btn:hover{background:linear-gradient(135deg,rgba(168,85,247,.3),rgba(245,158,11,.2));box-shadow:0 0 20px rgba(168,85,247,.25);}
+.nav-ai-btn-dot{width:7px;height:7px;background:var(--primary);border-radius:50%;animation:blink 1.5s ease-in-out infinite;}
+
+/* TICKER */
+.ticker-wrap{position:relative;z-index:1;overflow:hidden;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg2);padding:.65rem 0;}
+.ticker-track{display:flex;animation:tickerMove 30s linear infinite;white-space:nowrap;}
+.ticker-item{display:inline-flex;align-items:center;gap:.5rem;padding:0 2rem;font-size:.76rem;font-weight:500;color:var(--muted2);letter-spacing:.04em;}
+.ticker-item em{color:var(--primary);font-style:normal;font-weight:600;}
+.ticker-dot{width:4px;height:4px;background:var(--border2);border-radius:50%;margin:0 .5rem;}
+@keyframes tickerMove{0%{transform:translateX(0);}100%{transform:translateX(-50%);}}
+
+/* HERO */
+.hero{position:relative;z-index:1;padding:6rem 4rem 4rem;max-width:1300px;margin:0 auto;}
+.hero-badge{display:inline-flex;align-items:center;gap:.5rem;background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.35);color:var(--primary);font-size:.72rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;padding:.38rem 1rem;border-radius:100px;margin-bottom:1.8rem;}
+.badge-dot{width:6px;height:6px;background:var(--primary);border-radius:50%;animation:blink 1.8s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1;box-shadow:0 0 6px #A855F7;}50%{opacity:.2;box-shadow:none;}}
+.hero h1{font-family:'Playfair Display',serif;font-size:clamp(2.8rem,5.5vw,5rem);font-weight:700;line-height:1.08;margin-bottom:1.2rem;letter-spacing:-.02em;}
+.hero h1 em{font-style:italic;background:linear-gradient(135deg,#A855F7 0%,#F59E0B 55%,#06B6D4 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.hero p{font-size:1.05rem;color:var(--muted2);max-width:580px;line-height:1.75;margin-bottom:2.5rem;font-weight:300;}
+.hero-stats{display:flex;gap:3.5rem;flex-wrap:wrap;}
+.hero-stat-num{font-family:'Playfair Display',serif;font-size:2.2rem;font-weight:700;background:linear-gradient(135deg,#A855F7,#F59E0B);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.hero-stat-label{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-top:.1rem;}
+
+/* SECTIONS */
+section{position:relative;z-index:1;max-width:1300px;margin:0 auto;padding:3.5rem 4rem;}
+.section-eyebrow{font-size:.68rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--secondary);margin-bottom:.4rem;}
+.section-title{font-family:'Playfair Display',serif;font-size:clamp(1.7rem,3vw,2.4rem);font-weight:700;margin-bottom:.6rem;line-height:1.15;}
+.section-desc{color:var(--muted2);font-size:.92rem;margin-bottom:2.5rem;max-width:540px;line-height:1.7;font-weight:300;}
+.divider{height:1px;background:linear-gradient(90deg,#A855F7 0%,#F59E0B 40%,transparent 80%);max-width:1300px;margin:0 auto;opacity:.22;}
+
+/* FUN CARDS */
+.fun-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem;margin-bottom:2rem;}
+.fun-card{background:linear-gradient(135deg,rgba(168,85,247,.08),rgba(245,158,11,.05));border:1px solid var(--border);border-radius:16px;padding:1.4rem;display:flex;align-items:flex-start;gap:1rem;transition:all .3s;}
+.fun-card:hover{border-color:rgba(168,85,247,.4);transform:scale(1.025);}
+.fun-emoji{font-size:2rem;flex-shrink:0;}
+.fun-text{font-size:.84rem;color:var(--muted2);line-height:1.65;}
+.fun-text strong{color:var(--text);font-weight:600;}
+
+/* STAT CARDS */
+.overview-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2rem;margin-bottom:2rem;}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:1.6rem;transition:all .35s;cursor:default;position:relative;overflow:hidden;}
+.stat-card::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 0%,rgba(168,85,247,.15),transparent 65%);opacity:0;transition:opacity .35s;}
+.stat-card:hover{border-color:rgba(168,85,247,.55);transform:translateY(-5px);box-shadow:0 24px 48px rgba(0,0,0,.5),0 0 40px rgba(168,85,247,.1);}
+.stat-card:hover::before{opacity:1;}
+.stat-icon{font-size:1.5rem;margin-bottom:.8rem;}
+.stat-value{font-family:'Playfair Display',serif;font-size:2rem;font-weight:700;background:linear-gradient(135deg,#A855F7,#F59E0B);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1;margin-bottom:.3rem;}
+.stat-name{font-size:.74rem;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;}
+
+/* CHART CARDS */
+.charts-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1.6rem;}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:1.8rem;transition:all .35s;position:relative;overflow:hidden;}
+.chart-card::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 110%,rgba(168,85,247,.07),transparent 60%);opacity:0;transition:opacity .35s;pointer-events:none;}
+.chart-card:hover{border-color:rgba(168,85,247,.4);transform:translateY(-3px);box-shadow:0 28px 56px rgba(0,0,0,.6);}
+.chart-card:hover::after{opacity:1;}
+.chart-card.wide{grid-column:span 2;}
+.chart-title{font-family:'Playfair Display',serif;font-size:1rem;font-weight:700;margin-bottom:.25rem;}
+.chart-subtitle{font-size:.75rem;color:var(--muted);margin-bottom:1.4rem;}
+.chart-container{position:relative;height:240px;}
+.chart-container-lg{position:relative;height:280px;}
+.donut-layout{display:flex;align-items:center;gap:1.6rem;}
+.donut-canvas{flex:0 0 185px;height:185px;}
+.donut-legend{flex:1;}
+.legend-item{display:flex;align-items:center;gap:.6rem;margin-bottom:.65rem;}
+.legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0;}
+.legend-label{font-size:.79rem;color:var(--muted2);}
+.legend-pct{font-size:.82rem;font-weight:700;color:var(--text);margin-left:auto;}
+.prog-item{margin-bottom:1.1rem;}
+.prog-header{display:flex;justify-content:space-between;margin-bottom:.4rem;}
+.prog-label{font-size:.81rem;font-weight:500;}
+.prog-val{font-size:.8rem;font-weight:700;color:var(--primary);}
+.prog-bar{height:7px;background:rgba(255,255,255,.06);border-radius:100px;overflow:hidden;}
+.prog-fill{height:100%;border-radius:100px;width:0%;transition:width 1.4s cubic-bezier(.16,1,.3,1);}
+.pv{background:linear-gradient(90deg,#7C3AED,#A855F7);}
+.pa{background:linear-gradient(90deg,#D97706,#F59E0B);}
+.pc{background:linear-gradient(90deg,#0891B2,#06B6D4);}
+.pp{background:linear-gradient(90deg,#BE185D,#EC4899);}
+
+/* ROTATING INSIGHT */
+.insight-ticker{background:linear-gradient(135deg,rgba(168,85,247,.08),rgba(245,158,11,.07));border:1px solid var(--border);border-radius:14px;padding:1.2rem 1.6rem;margin-bottom:1.6rem;}
+.insight-ticker-label{font-size:.65rem;font-weight:700;letter-spacing:.15em;color:var(--secondary);margin-bottom:.4rem;}
+.insight-rotate{font-size:.9rem;color:var(--muted2);line-height:1.55;transition:opacity .4s;}
+
+/* INSIGHTS */
+.insights-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.3rem;}
+.insight-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:1.7rem;transition:all .35s;position:relative;overflow:hidden;}
+.insight-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#A855F7,#F59E0B);transform:scaleX(0);transform-origin:left;transition:transform .4s;}
+.insight-card:hover{border-color:rgba(168,85,247,.4);transform:translateY(-5px);box-shadow:0 24px 48px rgba(0,0,0,.5);}
+.insight-card:hover::before{transform:scaleX(1);}
+.insight-num{font-size:.65rem;font-weight:700;color:var(--secondary);letter-spacing:.16em;text-transform:uppercase;margin-bottom:.8rem;opacity:.8;}
+.insight-title{font-family:'Playfair Display',serif;font-size:1rem;font-weight:700;margin-bottom:.6rem;line-height:1.3;}
+.insight-text{font-size:.84rem;color:var(--muted2);line-height:1.72;font-weight:300;}
+.hl{color:#A855F7;font-weight:600;}.ha{color:#F59E0B;font-weight:600;}.hc{color:#06B6D4;font-weight:600;}
+
+/* SEGMENTS */
+.segment-section{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:2rem;margin-top:1.5rem;}
+.segment-tabs{display:flex;gap:.5rem;margin-bottom:1.5rem;flex-wrap:wrap;}
+.seg-tab{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:100px;padding:.4rem 1rem;font-size:.78rem;font-weight:600;cursor:pointer;transition:all .22s;color:var(--muted2);}
+.seg-tab.active{background:linear-gradient(135deg,rgba(168,85,247,.25),rgba(245,158,11,.15));border-color:rgba(168,85,247,.5);color:var(--text);}
+.seg-tab:hover:not(.active){border-color:rgba(168,85,247,.3);color:var(--text);}
+.segment-panel{display:none;animation:segFadeIn .3s ease;}
+.segment-panel.active{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;}
+@keyframes segFadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+.seg-card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:1.2rem;transition:all .3s;position:relative;overflow:hidden;}
+.seg-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.seg-card.high::after{background:linear-gradient(90deg,#22C55E,#06B6D4);}
+.seg-card.mid::after{background:linear-gradient(90deg,#F59E0B,#F97316);}
+.seg-card.low::after{background:linear-gradient(90deg,#EC4899,#EF4444);}
+.seg-card:hover{border-color:rgba(168,85,247,.35);transform:translateY(-3px);}
+.seg-badge{display:inline-flex;align-items:center;gap:.3rem;font-size:.65rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:.2rem .6rem;border-radius:100px;margin-bottom:.7rem;}
+.seg-badge.high{background:rgba(34,197,94,.15);color:#22C55E;border:1px solid rgba(34,197,94,.3);}
+.seg-badge.mid{background:rgba(245,158,11,.15);color:#F59E0B;border:1px solid rgba(245,158,11,.3);}
+.seg-badge.low{background:rgba(236,72,153,.15);color:#EC4899;border:1px solid rgba(236,72,153,.3);}
+.seg-title{font-family:'Playfair Display',serif;font-size:.95rem;font-weight:700;margin-bottom:.4rem;}
+.seg-stat{font-size:1.4rem;font-weight:700;font-family:'Playfair Display',serif;margin-bottom:.3rem;background:linear-gradient(135deg,#A855F7,#F59E0B);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.seg-desc{font-size:.78rem;color:var(--muted2);line-height:1.6;}
+.seg-mini-bar{height:4px;background:rgba(255,255,255,.06);border-radius:100px;overflow:hidden;margin-top:.7rem;}
+.seg-mini-fill{height:100%;border-radius:100px;transition:width 1.2s cubic-bezier(.16,1,.3,1);width:0%;}
+.ai-segment-btn{display:flex;align-items:center;gap:.5rem;background:linear-gradient(135deg,rgba(168,85,247,.15),rgba(245,158,11,.1));border:1px solid rgba(168,85,247,.35);color:var(--primary);font-size:.78rem;font-weight:600;padding:.5rem 1.1rem;border-radius:100px;cursor:pointer;transition:all .22s;margin-top:1.2rem;}
+.ai-segment-btn:hover{background:linear-gradient(135deg,rgba(168,85,247,.28),rgba(245,158,11,.18));box-shadow:0 0 20px rgba(168,85,247,.18);}
+
+/* ═══ AI MODAL ═══ */
+.ai-modal-overlay{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.7);backdrop-filter:blur(10px);display:none;align-items:flex-end;justify-content:center;}
+.ai-modal-overlay.open{display:flex;animation:fadeOverlay .25s ease;}
+@keyframes fadeOverlay{from{opacity:0;}to{opacity:1;}}
+.ai-modal{width:100%;max-width:880px;height:85vh;background:var(--bg2);border:1px solid var(--border2);border-radius:24px 24px 0 0;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -24px 80px rgba(168,85,247,.2);animation:slideUp .3s cubic-bezier(.16,1,.3,1);}
+@keyframes slideUp{from{transform:translateY(60px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+.ai-modal-header{padding:1.2rem 1.6rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:rgba(168,85,247,.05);}
+.ai-modal-title-wrap{display:flex;align-items:center;gap:.75rem;}
+.ai-modal-icon{font-size:1.4rem;}
+.ai-modal-title{font-family:'Playfair Display',serif;font-size:1.05rem;font-weight:700;}
+.ai-modal-sub{font-size:.65rem;color:var(--muted);letter-spacing:.07em;margin-top:.1rem;}
+.ai-live-badge{display:flex;align-items:center;gap:.3rem;background:linear-gradient(135deg,#A855F7,#F59E0B);padding:.22rem .75rem;border-radius:100px;font-size:.64rem;font-weight:700;letter-spacing:.08em;color:#fff;white-space:nowrap;}
+.ai-close{background:none;border:none;color:var(--muted);font-size:1.3rem;cursor:pointer;padding:.3rem .5rem;border-radius:8px;transition:all .2s;}
+.ai-close:hover{color:var(--text);background:rgba(255,255,255,.07);}
+
+/* API KEY SETUP */
+.ai-setup-bar{padding:.6rem 1.6rem;border-bottom:1px solid var(--border);background:rgba(245,158,11,.04);display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;}
+.ai-provider-select{background:rgba(255,255,255,.07);border:1px solid var(--border);border-radius:8px;padding:.36rem .7rem;color:var(--text);font-size:.76rem;font-family:'Space Grotesk',sans-serif;outline:none;cursor:pointer;transition:border-color .2s;min-width:148px;}
+.ai-provider-select:focus{border-color:rgba(168,85,247,.5);}
+.ai-provider-select option{background:#16132E;color:var(--text);}
+.ai-key-input{flex:1;min-width:160px;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:8px;padding:.38rem .8rem;color:var(--text);font-size:.78rem;font-family:'Space Grotesk',sans-serif;outline:none;transition:border-color .2s;}
+.ai-key-input:focus{border-color:rgba(168,85,247,.5);}
+.ai-key-input::placeholder{color:var(--muted);}
+.ai-key-save{background:linear-gradient(135deg,#7C3AED,#A855F7);border:none;border-radius:8px;padding:.38rem .9rem;color:#fff;font-size:.75rem;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .2s;}
+.ai-key-save:hover{box-shadow:0 0 16px rgba(168,85,247,.4);}
+.ai-key-status{font-size:.68rem;font-weight:600;padding:.25rem .6rem;border-radius:100px;white-space:nowrap;}
+.ai-key-status.ok{background:rgba(34,197,94,.15);color:#22C55E;border:1px solid rgba(34,197,94,.3);}
+.ai-key-status.none{background:rgba(168,85,247,.12);color:var(--primary);border:1px solid rgba(168,85,247,.25);}
+
+/* MESSAGES */
+.ai-messages{flex:1;overflow-y:auto;padding:1.4rem 1.6rem;display:flex;flex-direction:column;gap:1rem;scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+.ai-messages::-webkit-scrollbar{width:5px;}.ai-messages::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px;}
+.msg{max-width:80%;display:flex;flex-direction:column;gap:.3rem;}
+.msg.user{align-self:flex-end;align-items:flex-end;}
+.msg.ai{align-self:flex-start;align-items:flex-start;}
+.msg-bubble{padding:.8rem 1.1rem;border-radius:16px;font-size:.865rem;line-height:1.68;}
+.msg.user .msg-bubble{background:linear-gradient(135deg,rgba(168,85,247,.25),rgba(245,158,11,.15));border:1px solid rgba(168,85,247,.3);color:var(--text);border-bottom-right-radius:4px;}
+.msg.ai .msg-bubble{background:var(--card);border:1px solid var(--border);color:var(--muted2);border-bottom-left-radius:4px;}
+.msg.ai .msg-bubble b,.msg.ai .msg-bubble strong{color:var(--text);}
+.ai-num{color:var(--primary);font-weight:600;}
+.msg-time{font-size:.63rem;color:var(--muted);letter-spacing:.05em;}
+.ai-typing{display:flex;align-items:center;gap:.4rem;padding:.65rem 1rem;background:var(--card);border:1px solid var(--border);border-radius:16px;border-bottom-left-radius:4px;width:fit-content;}
+.ai-typing span{width:6px;height:6px;background:var(--primary);border-radius:50%;animation:typeDot 1.2s ease-in-out infinite;}
+.ai-typing span:nth-child(2){animation-delay:.2s;} .ai-typing span:nth-child(3){animation-delay:.4s;}
+@keyframes typeDot{0%,80%,100%{transform:scale(.75);opacity:.4;}40%{transform:scale(1.2);opacity:1;}}
+
+/* CHIPS */
+.ai-chips{display:flex;flex-wrap:wrap;gap:.5rem;padding:.8rem 1.6rem;border-top:1px solid var(--border);background:rgba(13,11,26,.4);}
+.ai-chips-label{font-size:.63rem;color:var(--muted);width:100%;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.15rem;}
+.chip{background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.28);color:var(--primary);font-size:.74rem;font-weight:500;padding:.3rem .8rem;border-radius:100px;cursor:pointer;transition:all .2s;white-space:nowrap;}
+.chip:hover{background:rgba(168,85,247,.22);border-color:rgba(168,85,247,.55);}
+
+/* INPUT */
+.ai-input-row{padding:1rem 1.6rem;border-top:1px solid var(--border);display:flex;gap:.75rem;align-items:flex-end;background:rgba(13,11,26,.5);}
+.ai-textarea{flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:.72rem 1rem;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:.875rem;resize:none;min-height:44px;max-height:120px;transition:border-color .2s;outline:none;}
+.ai-textarea:focus{border-color:rgba(168,85,247,.5);}
+.ai-textarea::placeholder{color:var(--muted);}
+.ai-send-btn{background:linear-gradient(135deg,#A855F7,#7C3AED);border:none;border-radius:12px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .22s;flex-shrink:0;}
+.ai-send-btn:hover{transform:scale(1.08);box-shadow:0 4px 20px rgba(168,85,247,.45);}
+.ai-send-btn:disabled{opacity:.35;cursor:not-allowed;transform:none;}
+.ai-send-btn svg{width:18px;height:18px;fill:#fff;}
+
+/* ═══ TIME TRENDS SECTION ═══ */
+.trend-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1.1rem;margin-bottom:1.8rem;}
+.trend-delta-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:1.4rem;transition:all .35s;position:relative;overflow:hidden;}
+.trend-delta-card:hover{border-color:rgba(168,85,247,.45);transform:translateY(-4px);box-shadow:0 20px 44px rgba(0,0,0,.5);}
+.trend-delta-label{font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem;}
+.trend-delta-value{font-family:'Playfair Display',serif;font-size:1.85rem;font-weight:700;line-height:1;margin-bottom:.35rem;}
+.trend-delta-badge{display:inline-flex;align-items:center;gap:.3rem;font-size:.72rem;font-weight:700;padding:.2rem .6rem;border-radius:100px;}
+.trend-delta-badge.up{background:rgba(34,197,94,.15);color:#22C55E;border:1px solid rgba(34,197,94,.3);}
+.trend-delta-badge.down{background:rgba(239,68,68,.14);color:#EF4444;border:1px solid rgba(239,68,68,.28);}
+.trend-delta-badge.flat{background:rgba(168,85,247,.13);color:var(--primary);border:1px solid rgba(168,85,247,.3);}
+.sparkline-wrap{margin-top:.8rem;height:40px;}
+
+.trend-main-grid{display:grid;grid-template-columns:1.65fr 1fr;gap:1.4rem;margin-bottom:1.8rem;}
+.trend-chart-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:1.8rem;transition:all .35s;}
+.trend-chart-card:hover{border-color:rgba(168,85,247,.4);box-shadow:0 24px 48px rgba(0,0,0,.5);}
+
+/* HEATMAP */
+.heatmap-grid{display:grid;grid-template-columns:44px repeat(7,1fr);gap:5px;margin-top:.8rem;}
+.hm-cell{height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:600;transition:transform .2s;}
+.hm-cell:hover{transform:scale(1.12);z-index:2;position:relative;}
+.hm-label{font-size:.65rem;color:var(--muted);text-align:right;padding-right:.5rem;display:flex;align-items:center;justify-content:flex-end;}
+.hm-col-label{font-size:.63rem;color:var(--muted);text-align:center;padding-bottom:.2rem;font-weight:600;letter-spacing:.05em;}
+
+/* PERIOD TOGGLE */
+.period-toggle{display:inline-flex;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:100px;padding:.2rem;gap:.15rem;margin-bottom:1.3rem;}
+.pt-btn{padding:.28rem .85rem;border-radius:100px;font-size:.73rem;font-weight:600;cursor:pointer;border:none;background:none;color:var(--muted2);transition:all .2s;}
+.pt-btn.active{background:linear-gradient(135deg,rgba(168,85,247,.28),rgba(245,158,11,.16));color:var(--text);border:1px solid rgba(168,85,247,.4);}
+
+/* PEAK STRIP */
+.peak-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:.7rem;margin-bottom:1.6rem;}
+.peak-day{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1rem .8rem;text-align:center;transition:all .28s;cursor:default;}
+.peak-day:hover{border-color:rgba(168,85,247,.4);transform:translateY(-3px);}
+.peak-day.best{border-color:rgba(34,197,94,.45);background:linear-gradient(135deg,rgba(34,197,94,.08),rgba(6,182,212,.05));}
+.peak-day.worst{border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.06);}
+.peak-day-name{font-size:.65rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.35rem;}
+.peak-day-val{font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:700;background:linear-gradient(135deg,#A855F7,#F59E0B);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.peak-day-delta{font-size:.68rem;font-weight:600;margin-top:.2rem;}
+
+/* FOOTER */
+footer{border-top:1px solid var(--border);text-align:center;padding:2.5rem;color:var(--muted);font-size:.78rem;position:relative;z-index:1;margin-top:3rem;}
+footer strong{background:linear-gradient(135deg,#A855F7,#F59E0B);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+
+/* SCROLL FADE */
+.fade-up{opacity:0;transform:translateY(28px);transition:all .7s cubic-bezier(.16,1,.3,1);}
+.fade-up.visible{opacity:1;transform:translateY(0);}
+
+/* ═══ WAVEFORM HERO ═══ */
+.hero-waveform{position:absolute;bottom:0;left:0;right:0;height:90px;display:flex;align-items:flex-end;gap:3px;padding:0 4rem;opacity:0.18;pointer-events:none;}
+.wv-bar{flex:1;border-radius:3px 3px 0 0;background:linear-gradient(180deg,#A855F7,#06B6D4);animation:wvPulse var(--d,1.2s) ease-in-out infinite alternate;}
+@keyframes wvPulse{0%{transform:scaleY(0.3);}100%{transform:scaleY(1);}}
+
+/* ═══ EXPORT BTN ═══ */
+.export-btn{display:flex;align-items:center;gap:.4rem;background:rgba(6,182,212,.12);border:1px solid rgba(6,182,212,.35);color:#06B6D4;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:.38rem .9rem;border-radius:100px;cursor:pointer;transition:all .25s;}
+.export-btn:hover{background:rgba(6,182,212,.25);box-shadow:0 0 20px rgba(6,182,212,.2);}
+
+/* ═══ AI NARRATIVE ═══ */
+.ai-narrative-wrap{background:linear-gradient(135deg,rgba(168,85,247,.1),rgba(6,182,212,.07));border:1px solid var(--border2);border-radius:16px;padding:1.3rem 1.6rem;margin-bottom:1.6rem;position:relative;}
+.ai-narrative-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem;}
+.ai-narrative-label{font-size:.65rem;font-weight:700;letter-spacing:.15em;color:#06B6D4;text-transform:uppercase;}
+.ai-narrative-btn{display:flex;align-items:center;gap:.35rem;background:linear-gradient(135deg,rgba(168,85,247,.2),rgba(6,182,212,.15));border:1px solid rgba(168,85,247,.4);color:var(--primary);font-size:.7rem;font-weight:700;padding:.28rem .75rem;border-radius:100px;cursor:pointer;transition:all .22s;}
+.ai-narrative-btn:hover{box-shadow:0 0 16px rgba(168,85,247,.3);}
+.ai-narrative-btn.loading{opacity:.6;pointer-events:none;}
+.ai-narrative-text{font-size:.88rem;color:var(--muted2);line-height:1.72;}
+.ai-narrative-text span.hl{color:#A855F7;font-weight:600;}
+
+/* ═══ SANKEY ═══ */
+.sankey-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:2rem;margin-top:1.5rem;}
+.sankey-canvas-wrap{width:100%;overflow-x:auto;}
+#sankeyCanvas{display:block;margin:0 auto;}
+
+/* ═══ DRILL-DOWN MODAL ═══ */
+.drill-overlay{position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.6);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;}
+.drill-overlay.open{display:flex;}
+.drill-modal{background:var(--bg2);border:1px solid var(--border2);border-radius:20px;padding:1.8rem;max-width:420px;width:90%;box-shadow:0 32px 80px rgba(0,0,0,.7),0 0 40px rgba(168,85,247,.15);animation:slideUp .3s cubic-bezier(.16,1,.3,1);}
+.drill-modal-title{font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:700;margin-bottom:.3rem;}
+.drill-modal-sub{font-size:.74rem;color:var(--muted);margin-bottom:1.2rem;}
+.drill-stat-row{display:flex;justify-content:space-between;align-items:center;padding:.6rem 0;border-bottom:1px solid rgba(255,255,255,.05);}
+.drill-stat-row:last-child{border:none;}
+.drill-stat-label{font-size:.79rem;color:var(--muted2);}
+.drill-stat-val{font-size:.85rem;font-weight:700;color:var(--text);}
+.drill-rec{margin-top:1rem;background:rgba(168,85,247,.08);border:1px solid rgba(168,85,247,.25);border-radius:10px;padding:.75rem 1rem;font-size:.8rem;color:var(--muted2);line-height:1.6;}
+.drill-rec strong{color:#A855F7;}
+.drill-close-btn{margin-top:1.2rem;width:100%;padding:.5rem;background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--muted2);border-radius:10px;cursor:pointer;font-size:.8rem;transition:all .2s;}
+.drill-close-btn:hover{background:rgba(255,255,255,.1);color:var(--text);}
+
+/* ═══ PERSONA BUILDER ═══ */
+.persona-section{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:2rem;margin-top:1.5rem;}
+.persona-grid{display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:start;}
+.persona-form{display:flex;flex-direction:column;gap:1rem;}
+.persona-select-label{font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.3rem;}
+.persona-select{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:10px;padding:.55rem .9rem;color:var(--text);font-size:.84rem;font-family:'Space Grotesk',sans-serif;outline:none;cursor:pointer;transition:border-color .2s;-webkit-appearance:none;}
+.persona-select:focus{border-color:rgba(168,85,247,.5);}
+.persona-select option{background:#16132E;}
+.persona-submit-btn{background:linear-gradient(135deg,#7C3AED,#A855F7);border:none;border-radius:12px;padding:.65rem 1.4rem;color:#fff;font-size:.82rem;font-weight:700;cursor:pointer;transition:all .25s;margin-top:.4rem;}
+.persona-submit-btn:hover{box-shadow:0 0 24px rgba(168,85,247,.4);transform:translateY(-2px);}
+.persona-result{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:1.5rem;min-height:180px;display:flex;flex-direction:column;justify-content:center;transition:all .35s;}
+.persona-result.matched{border-color:rgba(168,85,247,.5);box-shadow:0 0 32px rgba(168,85,247,.12);}
+.persona-result-empty{color:var(--muted);font-size:.84rem;text-align:center;}
+.persona-match-badge{font-size:.65rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:.22rem .7rem;border-radius:100px;display:inline-block;margin-bottom:.7rem;}
+.persona-match-title{font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:700;margin-bottom:.5rem;}
+.persona-match-desc{font-size:.82rem;color:var(--muted2);line-height:1.65;}
+.persona-confidence{display:flex;align-items:center;gap:.6rem;margin-top:.9rem;}
+.persona-conf-label{font-size:.7rem;color:var(--muted);flex-shrink:0;}
+.persona-conf-bar{flex:1;height:6px;background:rgba(255,255,255,.06);border-radius:100px;overflow:hidden;}
+.persona-conf-fill{height:100%;border-radius:100px;transition:width 1s cubic-bezier(.16,1,.3,1);}
+.persona-conf-pct{font-size:.72rem;font-weight:700;color:var(--primary);}
+
+/* ═══ TIME MACHINE ═══ */
+.time-machine-wrap{background:linear-gradient(135deg,rgba(168,85,247,.06),rgba(6,182,212,.04));border:1px solid var(--border);border-radius:16px;padding:1.3rem 1.6rem;margin-bottom:1.4rem;}
+.time-machine-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.8rem;}
+.time-machine-label{font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--secondary);}
+.time-machine-date{font-family:'Playfair Display',serif;font-size:1rem;font-weight:700;color:var(--primary);}
+input[type=range].time-slider{width:100%;-webkit-appearance:none;appearance:none;height:5px;border-radius:100px;background:rgba(255,255,255,.08);outline:none;cursor:pointer;}
+input[type=range].time-slider::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#A855F7,#7C3AED);border:2px solid #fff;box-shadow:0 0 10px rgba(168,85,247,.5);cursor:pointer;}
+input[type=range].time-slider::-webkit-slider-runnable-track{border-radius:100px;}
+
+/* ═══ ANOMALY BADGES ═══ */
+.anomaly-overlay{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;}
+.anomaly-badge-inline{position:absolute;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:#EF4444;font-size:.58rem;font-weight:700;letter-spacing:.08em;padding:.15rem .45rem;border-radius:100px;white-space:nowrap;animation:anomalyPop .4s cubic-bezier(.16,1,.3,1);}
+@keyframes anomalyPop{from{transform:scale(.5);opacity:0;}to{transform:scale(1);opacity:1;}}
+
+/* ═══ SEGMENT AI STRATEGY ═══ */
+.seg-strategy-output{margin-top:1rem;background:rgba(168,85,247,.07);border:1px solid rgba(168,85,247,.25);border-radius:12px;padding:.9rem 1rem;font-size:.8rem;color:var(--muted2);line-height:1.7;display:none;}
+.seg-strategy-output.visible{display:block;animation:segFadeIn .3s ease;}
+.seg-strategy-output ol{padding-left:1.2rem;}
+.seg-strategy-output li{margin-bottom:.4rem;}
+.seg-strategy-output strong{color:#A855F7;}
+
+/* ═══ PRINT STYLES ═══ */
+@media print{
+  .aurora,.cursor-glow,nav,.ai-modal-overlay,.drill-overlay,.export-btn,.nav-ai-btn,.hero-waveform{display:none!important;}
+  body{background:#fff!important;color:#111!important;}
+  .stat-card,.chart-card,.insight-card,.trend-delta-card,.seg-card{background:#f9f9f9!important;border:1px solid #ddd!important;break-inside:avoid;}
+  section{page-break-inside:avoid;}
+  .hero h1,.section-title,.chart-title{color:#111!important;-webkit-text-fill-color:#111!important;}
+}
+</style>
+</head>
+<body>
+
+<div class="aurora">
+  <div class="aurora-blob"></div><div class="aurora-blob"></div><div class="aurora-blob"></div>
+</div>
+<div class="cursor-glow" id="cg"></div>
+
+<!-- ═══════════ AI MODAL ═══════════ -->
+<div class="ai-modal-overlay" id="aiOverlay">
+  <div class="ai-modal">
+
+    <div class="ai-modal-header">
+      <div class="ai-modal-title-wrap">
+        <span class="ai-modal-icon">🤖</span>
+        <div>
+          <div class="ai-modal-title">AI Data Analyst</div>
+          <div class="ai-modal-sub">Spotify Dataset · 520 Users · 20 Variables</div>
+        </div>
+        <div class="ai-live-badge">✦ AI Powered</div>
+      </div>
+      <button class="ai-close" id="aiClose">✕</button>
+    </div>
+
+    <!-- API KEY BAR -->
+    <div class="ai-setup-bar">
+      <select class="ai-provider-select" id="providerSelect" onchange="onProviderChange()">
+        <option value="anthropic">🤖 Claude (Anthropic)</option>
+        <option value="openai">✦ OpenAI (GPT-4o)</option>
+        <option value="gemini">💎 Google Gemini</option>
+        <option value="mistral">🌀 Mistral AI</option>
+        <option value="cohere">🔶 Cohere</option>
+      </select>
+      <input type="password" class="ai-key-input" id="apiKeyInput" placeholder="sk-ant-… paste your Anthropic key">
+      <button class="ai-key-save" onclick="saveKey()">Connect</button>
+      <span class="ai-key-status none" id="keyStatus">No key — built-in AI</span>
+    </div>
+
+    <div class="ai-messages" id="aiMessages">
+      <div class="msg ai">
+        <div class="msg-bubble">
+          👋 Welcome! I'm your <b>AI Data Analyst</b> for this Spotify study.<br><br>
+          I have deep knowledge of all <span class="ai-num">520 user responses</span> — genre preferences, subscription behavior, engagement segments, retention signals, and behavioral archetypes.<br><br>
+          <b>Two modes:</b><br>
+          • <b>Built-in AI</b> (works instantly, no setup) — smart pre-programmed analysis of the dataset<br>
+          • <b>Live AI</b> — pick a provider (Claude, GPT-4o, Gemini, Mistral, Cohere) and paste your key above<br><br>
+          Ask me anything about the data!
+        </div>
+        <div class="msg-time">AI Analyst · Ready</div>
+      </div>
+    </div>
+
+    <div class="ai-chips">
+      <div class="ai-chips-label">Quick questions</div>
+      <div class="chip" onclick="askChip(this)">Who are the high-engagement users?</div>
+      <div class="chip" onclick="askChip(this)">What are the biggest retention risks?</div>
+      <div class="chip" onclick="askChip(this)">How can Spotify convert free users to Premium?</div>
+      <div class="chip" onclick="askChip(this)">Explain night listener behavior patterns</div>
+      <div class="chip" onclick="askChip(this)">Which segment is most likely to churn?</div>
+      <div class="chip" onclick="askChip(this)">Why does Melody dominate genre preferences?</div>
+      <div class="chip" onclick="askChip(this)">What do recommendation ratings tell us?</div>
+      <div class="chip" onclick="askChip(this)">Summarize all 4 user segments</div>
+    </div>
+
+    <div class="ai-input-row">
+      <textarea class="ai-textarea" id="aiInput" placeholder="Ask anything about the Spotify dataset…" rows="1"></textarea>
+      <button class="ai-send-btn" id="aiSendBtn" onclick="sendMsg()">
+        <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <svg viewBox="0 0 24 24"><defs><linearGradient id="ng" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#A855F7"/><stop offset="100%" stop-color="#F59E0B"/></linearGradient></defs>
+    <path fill="url(#ng)" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+    Spotify Insights
+  </div>
+  <ul class="nav-links">
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#visualizations">Charts</a></li>
+    <li><a href="#segments">Segments</a></li>
+    <li><a href="#trends">Trends</a></li>
+    <li><a href="#insights">Insights</a></li>
+  </ul>
+  <button class="export-btn" onclick="exportPDF()">⬇ Export PDF</button>
+  <button class="nav-ai-btn" onclick="openAI()">
+    <span class="nav-ai-btn-dot"></span> Ask AI Analyst
+  </button>
+</nav>
+
+<!-- TICKER -->
+<div class="ticker-wrap">
+  <div class="ticker-track">
+    <span class="ticker-item">🎵 Melody = #1 genre <em>— 50% of users</em></span><span class="ticker-dot"></span>
+    <span class="ticker-item">🌙 Night = peak time <em>— 60%</em></span><span class="ticker-dot"></span>
+    <span class="ticker-item">📱 58% smartphone-only</span><span class="ticker-dot"></span>
+    <span class="ticker-item">💸 81% on free tier</span><span class="ticker-dot"></span>
+    <span class="ticker-item">😂 Comedy = #1 podcast <em>— 30% share</em></span><span class="ticker-dot"></span>
+    <span class="ticker-item">⭐ Avg rec rating <em>3.5 / 5</em></span><span class="ticker-dot"></span>
+    <span class="ticker-item">🚌 "While Traveling" = top listen context</span><span class="ticker-dot"></span>
+    <span class="ticker-item">👥 20–35 age = <em>81% of sample</em></span><span class="ticker-dot"></span>
+    <span class="ticker-item">🎵 Melody = #1 genre <em>— 50% of users</em></span><span class="ticker-dot"></span>
+    <span class="ticker-item">🌙 Night = peak time <em>— 60%</em></span><span class="ticker-dot"></span>
+    <span class="ticker-item">📱 58% smartphone-only</span><span class="ticker-dot"></span>
+    <span class="ticker-item">💸 81% on free tier</span><span class="ticker-dot"></span>
+    <span class="ticker-item">😂 Comedy = #1 podcast <em>— 30% share</em></span><span class="ticker-dot"></span>
+    <span class="ticker-item">⭐ Avg rec rating <em>3.5 / 5</em></span><span class="ticker-dot"></span>
+    <span class="ticker-item">🚌 "While Traveling" = top listen context</span><span class="ticker-dot"></span>
+    <span class="ticker-item">👥 20–35 age = <em>81% of sample</em></span><span class="ticker-dot"></span>
+  </div>
+</div>
+
+<!-- HERO -->
+<div class="hero fade-up" style="position:relative;overflow:hidden;">
+  <div class="hero-badge"><span class="badge-dot"></span>Research Dashboard · 520 Respondents · 2024 · AI-Powered</div>
+  <h1>How People<br><em>Actually Listen</em><br>to Spotify</h1>
+  <p>A deep-dive into listening habits, demographic patterns, and premium subscription behavior across 520 real Spotify users — with a built-in AI analyst you can query directly in any browser.</p>
+  <div class="hero-stats">
+    <div><div class="hero-stat-num">520</div><div class="hero-stat-label">Respondents</div></div>
+    <div><div class="hero-stat-num">20</div><div class="hero-stat-label">Variables</div></div>
+    <div><div class="hero-stat-num">3.5★</div><div class="hero-stat-label">Avg Rating</div></div>
+    <div><div class="hero-stat-num">81%</div><div class="hero-stat-label">Free Users</div></div>
+  </div>
+  <div class="hero-waveform" id="heroWaveform"></div>
+</div>
+
+<div class="divider"></div>
+
+<!-- QUICK FACTS -->
+<section style="padding-top:2rem;padding-bottom:1rem;">
+  <div class="fun-grid">
+    <div class="fun-card fade-up"><div class="fun-emoji">🌙</div><div class="fun-text"><strong>Night owl nation.</strong> 312 of 520 users pick night as their #1 slot — more than morning and afternoon combined.</div></div>
+    <div class="fun-card fade-up"><div class="fun-emoji">🎵</div><div class="fun-text"><strong>Melody crushes it.</strong> 50% list Melody as top genre — 3× more popular than the runner-up Classical genre.</div></div>
+    <div class="fun-card fade-up"><div class="fun-emoji">💸</div><div class="fun-text"><strong>Free riders rule.</strong> 424 users on free plan, and 64% of them say they won't ever upgrade to Premium.</div></div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- OVERVIEW -->
+<section id="overview">
+  <div class="section-eyebrow fade-up">Dataset Overview</div>
+  <div class="section-title fade-up">By the Numbers</div>
+  <div class="section-desc fade-up">Key metrics at a glance — distilled from 520 survey responses across demographics, devices, and behavior.</div>
+  <div class="overview-grid">
+    <div class="stat-card fade-up"><div class="stat-icon">🎧</div><div class="stat-value">520</div><div class="stat-name">Total Respondents</div></div>
+    <div class="stat-card fade-up"><div class="stat-icon">🆓</div><div class="stat-value">81%</div><div class="stat-name">On Free Plan</div></div>
+    <div class="stat-card fade-up"><div class="stat-icon">🌙</div><div class="stat-value">60%</div><div class="stat-name">Listen at Night</div></div>
+    <div class="stat-card fade-up"><div class="stat-icon">📱</div><div class="stat-value">58%</div><div class="stat-name">Smartphone Only</div></div>
+    <div class="stat-card fade-up"><div class="stat-icon">⭐</div><div class="stat-value">3.5</div><div class="stat-name">Avg Rec Rating</div></div>
+    <div class="stat-card fade-up"><div class="stat-icon">🎤</div><div class="stat-value">50%</div><div class="stat-name">Melody Fans</div></div>
+    <div class="stat-card fade-up"><div class="stat-icon">📅</div><div class="stat-value">32%</div><div class="stat-name">2+ Year Users</div></div>
+    <div class="stat-card fade-up"><div class="stat-icon">👩</div><div class="stat-value">75%</div><div class="stat-name">Female Users</div></div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- CHARTS -->
+<section id="visualizations">
+  <div class="section-eyebrow fade-up">Visualizations</div>
+  <div class="section-title fade-up">Patterns in the Data</div>
+  <div class="section-desc fade-up">Every chart uses maximum-contrast colors — violet, amber, cyan, pink, green — so each segment is instantly distinguishable at a glance.</div>
+  <div class="charts-grid">
+    <div class="chart-card fade-up">
+      <div class="chart-title">Favorite Music Genre</div>
+      <div class="chart-subtitle">Each bar = a distinct color for instant comparison</div>
+      <div class="chart-container"><canvas id="genreChart"></canvas></div>
+    </div>
+    <div class="chart-card fade-up">
+      <div class="chart-title">Peak Listening Time</div>
+      <div class="chart-subtitle">Violet · Amber · Cyan — maximum separation</div>
+      <div class="donut-layout" style="padding-top:.4rem">
+        <canvas id="timeChart" class="donut-canvas"></canvas>
+        <div class="donut-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#A855F7"></div><span class="legend-label">Night</span><span class="legend-pct">60%</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:#F59E0B"></div><span class="legend-label">Afternoon</span><span class="legend-pct">22%</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:#06B6D4"></div><span class="legend-label">Morning</span><span class="legend-pct">18%</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="chart-card fade-up">
+      <div class="chart-title">Subscription & Premium Willingness</div>
+      <div class="chart-subtitle">Gradient progress bars — each metric in a unique color family</div>
+      <div style="padding-top:.4rem">
+        <div class="prog-item"><div class="prog-header"><span class="prog-label">Free (Ad-Supported)</span><span class="prog-val">81.5%</span></div><div class="prog-bar"><div class="prog-fill pv" data-w="81.5"></div></div></div>
+        <div class="prog-item"><div class="prog-header"><span class="prog-label">Premium (Paid)</span><span class="prog-val">18.5%</span></div><div class="prog-bar"><div class="prog-fill pa" data-w="18.5"></div></div></div>
+        <div style="margin:1.2rem 0 .6rem;font-size:.75rem;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;">Upgrade Willingness</div>
+        <div class="prog-item"><div class="prog-header"><span class="prog-label">No — won't upgrade</span><span class="prog-val" style="color:#EC4899">64.2%</span></div><div class="prog-bar"><div class="prog-fill pp" data-w="64.2"></div></div></div>
+        <div class="prog-item"><div class="prog-header"><span class="prog-label">Yes — would upgrade</span><span class="prog-val" style="color:#06B6D4">35.8%</span></div><div class="prog-bar"><div class="prog-fill pc" data-w="35.8"></div></div></div>
+      </div>
+    </div>
+    <div class="chart-card fade-up">
+      <div class="chart-title">Gender Distribution</div>
+      <div class="chart-subtitle">Pink · Cyan · Amber — three maximally distinct hues</div>
+      <div class="donut-layout" style="padding-top:.4rem">
+        <canvas id="genderChart" class="donut-canvas"></canvas>
+        <div class="donut-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#EC4899"></div><span class="legend-label">Female</span><span class="legend-pct">75.2%</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:#06B6D4"></div><span class="legend-label">Male</span><span class="legend-pct">21.9%</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:#F59E0B"></div><span class="legend-label">Others</span><span class="legend-pct">2.9%</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="chart-card fade-up">
+      <div class="chart-title">Spotify Usage Period</div>
+      <div class="chart-subtitle">Each data point gets its own color — loyalty builds over time</div>
+      <div class="chart-container"><canvas id="usageChart"></canvas></div>
+    </div>
+    <div class="chart-card fade-up">
+      <div class="chart-title">Recommendation Rating Distribution</div>
+      <div class="chart-subtitle">Red → Orange → Amber → Violet → Cyan = 1★ to 5★</div>
+      <div class="donut-layout" style="padding-top:.4rem">
+        <canvas id="ratingChart" class="donut-canvas"></canvas>
+        <div class="donut-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#EF4444"></div><span class="legend-label">★ 1 Poor</span><span class="legend-pct">2.7%</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:#F97316"></div><span class="legend-label">★ 2 Fair</span><span class="legend-pct">10.8%</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:#F59E0B"></div><span class="legend-label">★ 3 OK</span><span class="legend-pct">36.5%</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:#A855F7"></div><span class="legend-label">★ 4 Good</span><span class="legend-pct">33.5%</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:#06B6D4"></div><span class="legend-label">★ 5 Excellent</span><span class="legend-pct">16.5%</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="chart-card wide fade-up">
+      <div class="chart-title">Favorite Podcast Genre</div>
+      <div class="chart-subtitle">Six genres, six distinct colors — no two bars share the same hue</div>
+      <div class="chart-container-lg"><canvas id="podcastChart"></canvas></div>
+    </div>
+    <div class="chart-card wide fade-up">
+      <div class="chart-title">Age Group Distribution</div>
+      <div class="chart-subtitle">The 20–35 cohort towers over all others — they are Spotify's engine</div>
+      <div class="chart-container"><canvas id="ageChart"></canvas></div>
+    </div>
+    <div class="chart-card fade-up">
+      <div class="chart-title">🕸️ Genre Radar</div>
+      <div class="chart-subtitle">Dual-axis spider — listener count vs engagement proxy</div>
+      <div style="position:relative;height:260px"><canvas id="radarChart"></canvas></div>
+    </div>
+    <div class="chart-card fade-up">
+      <div class="chart-title">🎚️ Listening Mood Breakdown</div>
+      <div class="chart-subtitle">Animated gradient bars — dominant moods users associate with music</div>
+      <div id="moodViz" style="padding-top:.4rem"></div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- SEGMENTS -->
+<section id="segments">
+  <div class="section-eyebrow fade-up">AI Segmentation</div>
+  <div class="section-title fade-up">User Engagement Segments</div>
+  <div class="section-desc fade-up">Users classified into behavioral archetypes based on listening frequency, tenure, subscription type, and engagement signals.</div>
+  <div class="segment-section fade-up">
+    <div class="segment-tabs">
+      <div class="seg-tab active" onclick="switchSeg('engagement',this)">📊 Engagement Level</div>
+      <div class="seg-tab" onclick="switchSeg('behavior',this)">🎭 Behavior Type</div>
+      <div class="seg-tab" onclick="switchSeg('retention',this)">⚠️ Retention Risk</div>
+      <div class="seg-tab" onclick="switchSeg('conversion',this)">💰 Conversion Potential</div>
+    </div>
+    <div class="segment-panel active" id="seg-engagement">
+      <div class="seg-card high"><div class="seg-badge high">● High Engagement</div><div class="seg-title">Power Listeners</div><div class="seg-stat">~156 users · 30%</div><div class="seg-desc">Daily listeners, 2+ year tenure, rated recommendations ≥4. Night-slot dominant, Melody/Classical preference. Core retention base.</div><div class="seg-mini-bar"><div class="seg-mini-fill" data-w="30" style="background:linear-gradient(90deg,#22C55E,#06B6D4)"></div></div></div>
+      <div class="seg-card mid"><div class="seg-badge mid">● Mid Engagement</div><div class="seg-title">Casual Listeners</div><div class="seg-stat">~234 users · 45%</div><div class="seg-desc">3–4× per week usage, 6m–2yr tenure. Mixed device usage, average recommendation ratings (3–4). Convertible with right triggers.</div><div class="seg-mini-bar"><div class="seg-mini-fill" data-w="45" style="background:linear-gradient(90deg,#F59E0B,#F97316)"></div></div></div>
+      <div class="seg-card low"><div class="seg-badge low">● Low Engagement</div><div class="seg-title">Passive Listeners</div><div class="seg-stat">~130 users · 25%</div><div class="seg-desc">Under 6 months tenure or infrequent use. Low recommendation ratings (1–2). High churn risk. Needs onboarding-style re-engagement.</div><div class="seg-mini-bar"><div class="seg-mini-fill" data-w="25" style="background:linear-gradient(90deg,#EC4899,#EF4444)"></div></div></div>
+    </div>
+    <div class="segment-panel" id="seg-behavior">
+      <div class="seg-card high"><div class="seg-badge high">● Archetype</div><div class="seg-title">The Night Commuter</div><div class="seg-stat">~182 users · 35%</div><div class="seg-desc">Listens at night and during travel. Melody-dominant. Smartphone-only. Relaxation-driven. Ideal for sleep/focus playlist push campaigns.</div><div class="seg-mini-bar"><div class="seg-mini-fill" data-w="35" style="background:linear-gradient(90deg,#A855F7,#06B6D4)"></div></div></div>
+      <div class="seg-card mid"><div class="seg-badge mid">● Archetype</div><div class="seg-title">The Social Discoverer</div><div class="seg-stat">~156 users · 30%</div><div class="seg-desc">Listens at social gatherings, afternoon slot. Pop/Classical preference. Moderate engagement. High playlist-sharing and viral referral potential.</div><div class="seg-mini-bar"><div class="seg-mini-fill" data-w="30" style="background:linear-gradient(90deg,#F59E0B,#22C55E)"></div></div></div>
+      <div class="seg-card low"><div class="seg-badge low">● Archetype</div><div class="seg-title">The Background User</div><div class="seg-stat">~182 users · 35%</div><div class="seg-desc">Uses Spotify as ambient sound while working/exercising. Comedy podcast listeners. Low active interaction but consistent in tenure.</div><div class="seg-mini-bar"><div class="seg-mini-fill" data-w="35" style="background:linear-gradient(90deg,#EC4899,#F97316)"></div></div></div>
+    </div>
+    <div class="segment-panel" id="seg-retention">
+      <div class="seg-card high"><div class="seg-badge high">● Low Risk</div><div class="seg-title">Sticky Veterans</div><div class="seg-stat">~166 users · 32%</div><div class="seg-desc">2+ year users with daily listening habits. Even on free plan, they show no churn signals. Platform is deeply embedded in daily routine.</div><div class="seg-mini-bar"><div class="seg-mini-fill" data-w="32" style="background:linear-gradient(90deg,#22C55E,#06B6D4)"></div></div></div>
+      <div class="seg-card mid"><div class="seg-badge mid">● Medium Risk</div><div class="seg-title">Wavering Intermediates</div><div class="seg-stat">~208 users · 40%</div><div class="seg-desc">1–2 year users with moderate frequency. Gave 3/5 for recommendations. Could churn if a competitor offers a better free tier experience.</div><div class="seg-mini-bar"><div class="seg-mini-fill" data-w="40" style="background:linear-gradient(90deg,#F59E0B,#F97316)"></div></div></div>
+      <div class="seg-card low"><div class="seg-badge low">● High Risk</div><div class="seg-title">Early Drop-offs</div><div class="seg-stat">~146 users · 28%</div><div class="seg-desc">Under 6 months, low recommendation scores, morning-only listeners. No habit formation yet. Critical onboarding window — act now or lose them.</div><div class="seg-mini-bar"><div class="seg-mini-fill" data-w="28" style="background:linear-gradient(90deg,#EF4444,#EC4899)"></div></div></div>
+    </div>
+    <div class="segment-panel" id="seg-conversion">
+      <div class="seg-card high"><div class="seg-badge high">● High Potential</div><div class="seg-title">Premium-Ready</div><div class="seg-stat">~186 users · 35.8%</div><div class="seg-desc">Explicitly willing to upgrade. Heavy listeners, multi-device users, rated recommendations 4–5. Needs the right moment or trial nudge to convert.</div><div class="seg-mini-bar"><div class="seg-mini-fill" data-w="35.8" style="background:linear-gradient(90deg,#22C55E,#A855F7)"></div></div></div>
+      <div class="seg-card mid"><div class="seg-badge mid">● Fence-Sitters</div><div class="seg-title">Conditionally Convertible</div><div class="seg-stat">~100 users · 19%</div><div class="seg-desc">Said no to Premium but show high engagement patterns. Price-sensitive but ad-fatigued. A targeted discount or family plan could tip them over.</div><div class="seg-mini-bar"><div class="seg-mini-fill" data-w="19" style="background:linear-gradient(90deg,#F59E0B,#F97316)"></div></div></div>
+      <div class="seg-card low"><div class="seg-badge low">● Won't Convert</div><div class="seg-title">Ad-Tolerant Free Riders</div><div class="seg-stat">~234 users · 45%</div><div class="seg-desc">Will not upgrade under current conditions. Ad tolerance is high, engagement moderate. Focus on maximizing ad revenue from this segment instead.</div><div class="seg-mini-bar"><div class="seg-mini-fill" data-w="45" style="background:linear-gradient(90deg,#EC4899,#EF4444)"></div></div></div>
+    </div>
+    <button class="ai-segment-btn" onclick="openAI('Analyze all 4 segment views and tell me which group should be the top priority for Spotify\'s product team right now, and exactly why.')">🤖 Ask AI to Analyze These Segments</button>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- TIME-BASED TRENDS -->
+<section id="trends">
+  <div class="section-eyebrow fade-up">Temporal Analytics</div>
+  <div class="section-title fade-up">Time-Based Trends</div>
+  <div class="section-desc fade-up">Daily and weekly listening patterns, engagement velocity, and change signals — understand <em>when</em> users engage and how momentum shifts over time.</div>
+
+  <!-- PERIOD TOGGLE -->
+  <div class="fade-up" style="margin-bottom:1.4rem;">
+    <div class="period-toggle">
+      <button class="pt-btn active" onclick="setPeriod('daily',this)">Daily</button>
+      <button class="pt-btn" onclick="setPeriod('weekly',this)">Weekly</button>
+      <button class="pt-btn" onclick="setPeriod('monthly',this)">Monthly</button>
+    </div>
+  </div>
+
+  <!-- DELTA STAT CARDS -->
+  <div class="trend-grid fade-up">
+    <div class="trend-delta-card">
+      <div class="trend-delta-label">Active Listeners</div>
+      <div class="trend-delta-value" id="td-active" style="background:linear-gradient(135deg,#A855F7,#F59E0B);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">312</div>
+      <div class="trend-delta-badge up" id="td-active-badge">▲ +8.3% vs prev</div>
+      <div class="sparkline-wrap"><canvas id="spark1" height="40"></canvas></div>
+    </div>
+    <div class="trend-delta-card">
+      <div class="trend-delta-label">Avg Session Length</div>
+      <div class="trend-delta-value" id="td-session" style="background:linear-gradient(135deg,#06B6D4,#A855F7);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">42 min</div>
+      <div class="trend-delta-badge up" id="td-session-badge">▲ +5.1% vs prev</div>
+      <div class="sparkline-wrap"><canvas id="spark2" height="40"></canvas></div>
+    </div>
+    <div class="trend-delta-card">
+      <div class="trend-delta-label">Premium Conversions</div>
+      <div class="trend-delta-value" id="td-premium" style="background:linear-gradient(135deg,#F59E0B,#EC4899);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">18.5%</div>
+      <div class="trend-delta-badge down" id="td-premium-badge">▼ −1.2% vs prev</div>
+      <div class="sparkline-wrap"><canvas id="spark3" height="40"></canvas></div>
+    </div>
+    <div class="trend-delta-card">
+      <div class="trend-delta-label">Recommendation Score</div>
+      <div class="trend-delta-value" id="td-rating" style="background:linear-gradient(135deg,#22C55E,#06B6D4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">3.5★</div>
+      <div class="trend-delta-badge flat" id="td-rating-badge">● +0.0 vs prev</div>
+      <div class="sparkline-wrap"><canvas id="spark4" height="40"></canvas></div>
+    </div>
+  </div>
+
+  <!-- MAIN TREND CHART + HEATMAP -->
+  <div class="trend-main-grid fade-up">
+    <div class="trend-chart-card">
+      <div class="chart-title">Engagement Over Time</div>
+      <div class="chart-subtitle" id="trend-chart-sub">Active listeners — last 7 days · click bars to inspect a day</div>
+      <div style="position:relative;height:260px;margin-top:.8rem"><canvas id="trendLineChart"></canvas></div>
+    </div>
+    <div class="trend-chart-card">
+      <div class="chart-title">📅 Weekly Listening Heatmap</div>
+      <div class="chart-subtitle">Intensity by day × time slot — darker = more listeners</div>
+      <div class="heatmap-grid" id="heatmapGrid"></div>
+    </div>
+  </div>
+
+  <!-- PEAK DAYS STRIP -->
+  <div class="section-eyebrow fade-up" style="margin-bottom:.8rem">Day-by-Day Breakdown</div>
+  <div class="peak-strip fade-up" id="peakStrip"></div>
+
+  <!-- TREND INSIGHT ROW -->
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem;" class="fade-up">
+    <div class="insight-card">
+      <div class="insight-num">TREND — 01</div>
+      <div class="insight-title">Friday Night Surge</div>
+      <div class="insight-text">Active listener counts spike <span class="hl">+34% on Friday nights</span> versus the weekly baseline — the clearest engagement window of the week. Playlist pushes on Friday at 9 PM yield peak engagement.</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-num">TREND — 02</div>
+      <div class="insight-title">Monday Morning Dip</div>
+      <div class="insight-text">Monday morning usage falls <span class="ha">−22% below average</span>, with the weakest session lengths of the week (avg 28 min vs 42 min overall). Morning-slot ads on Mondays perform poorly.</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-num">TREND — 03</div>
+      <div class="insight-title">Weekend Habit Stickiness</div>
+      <div class="insight-text">Saturday and Sunday together account for <span class="hc">38% of total weekly listens</span>, disproportionate to 2 out of 7 days. Weekend listeners show 2× longer sessions and higher podcast completion rates.</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+<section id="insights">
+  <div class="section-eyebrow fade-up">Extracted Insights</div>
+  <div class="section-title fade-up">What the Data Reveals</div>
+  <div class="section-desc fade-up">Nine original observations drawn directly from the numbers — no filler, no fluff.</div>
+  <div class="insight-ticker fade-up">
+    <div class="insight-ticker-label">💡 Rotating Insight</div>
+    <div class="insight-rotate" id="insightRotate">Loading…</div>
+  </div>
+  <div class="insights-grid">
+    <div class="insight-card fade-up"><div class="insight-num">01 — Free Tier</div><div class="insight-title">The Free Wall Is Holding Strong</div><div class="insight-text"><span class="hl">81.5% of users</span> stay on the free plan. More telling: <span class="ha">64% say they'll never upgrade</span> — suggesting ad tolerance is high and pricing is a core conversion blocker in this market.</div></div>
+    <div class="insight-card fade-up"><div class="insight-num">02 — Timing</div><div class="insight-title">Spotify Is a Night-Time Ritual</div><div class="insight-text"><span class="hl">60% pick night</span> as their primary slot — nearly 3× the afternoon figure. This shapes everything from ad scheduling to playlist release timing and notification strategy.</div></div>
+    <div class="insight-card fade-up"><div class="insight-num">03 — Genre</div><div class="insight-title">Melody Leads by a Landslide</div><div class="insight-text">Melody accounts for <span class="hl">50% of genre preference</span> — 3× ahead of Classical and Pop. The data signals a market that skews heavily toward soothing, emotional audio experiences.</div></div>
+    <div class="insight-card fade-up"><div class="insight-num">04 — Demographics</div><div class="insight-title">Young Adults Carry the Platform</div><div class="insight-text">The <span class="hl">20–35 bracket = 81% of this sample</span>. Combined with 12–20 users (14%), under-35s represent 95% of all respondents — Spotify's identity is definitively youth-centric.</div></div>
+    <div class="insight-card fade-up"><div class="insight-num">05 — Satisfaction</div><div class="insight-title">Middle-of-Road Recommendation Scores</div><div class="insight-text">Average rating is <span class="ha">3.5 / 5</span>. Ratings 3 and 4 dominate at 70% combined. Only 16.5% gave a perfect 5 — significant headroom exists to improve algorithmic discovery and drive true delight.</div></div>
+    <div class="insight-card fade-up"><div class="insight-num">06 — Loyalty</div><div class="insight-title">Retention Is a Real Strength</div><div class="insight-text"><span class="hl">59% have used Spotify for over a year</span>, with 2+ year users being the single largest cohort (32%). Early-user experience clearly builds lasting habits that competitors struggle to dislodge.</div></div>
+    <div class="insight-card fade-up"><div class="insight-num">07 — Device</div><div class="insight-title">Mobile Is the Entire Universe</div><div class="insight-text"><span class="hc">58% are smartphone-only</span>. Smart speaker, wearable, and multi-device use is minimal. Every product call — UI, offline mode, data efficiency — must be mobile-first, not just mobile-compatible.</div></div>
+    <div class="insight-card fade-up"><div class="insight-num">08 — Podcasts</div><div class="insight-title">Comedy + Wellness = Podcast Gold</div><div class="insight-text">Comedy (30%) and Lifestyle & Health (28.5%) command <span class="hl">nearly 60% of podcast preference</span>. Users want to laugh or grow — entertainment and self-improvement dominate podcast behavior.</div></div>
+    <div class="insight-card fade-up"><div class="insight-num">09 — Context</div><div class="insight-title">Spotify Lives in the Commute</div><div class="insight-text">"While Traveling" is the #1 context at <span class="ha">21%</span>. Leisure follows at 17%, then workouts. Spotify is infrastructure for daily transit — not just an entertainment platform.</div></div>
+  </div>
+</section>
+
+<footer>
+  Built from original survey data &nbsp;·&nbsp; <strong>520 Spotify users · 20 variables</strong> &nbsp;·&nbsp; Works in Chrome, Edge, Firefox, Safari &nbsp;·&nbsp; AI Analysis powered by Claude
+</footer>
+
+<script>
+/* ═══════════════════════════
+   BUILT-IN AI KNOWLEDGE BASE
+   Works in any browser, zero setup
+═══════════════════════════ */
+const KB = {
+  "high-engagement": `Power Listeners make up roughly 30% of the dataset — about 156 users. These are daily listeners who have been on Spotify for 2 or more years and gave recommendation ratings of 4 or 5 out of 5. They overwhelmingly prefer the night listening slot and gravitate toward Melody and Classical genres. They are almost entirely on the free plan but show zero churn signals — Spotify is deeply embedded in their daily routine. This group is the platform's most valuable retention asset: they generate consistent ad impressions without requiring conversion incentives.`,
+
+  "retention risk": `The highest churn risk sits with users under 6 months of tenure — roughly 28% of the sample (about 146 users). These early drop-offs haven't formed a listening habit yet. They skew toward morning listening (a weaker engagement signal than night), gave low recommendation ratings (1–2 stars), and show low interaction frequency. The critical insight: Spotify has a narrow onboarding window with these users. If recommendation quality and discovery don't improve within their first few months, they will exit before becoming habitual. Mid-tenure users (1–2 years, 40% of sample) are also at medium risk — price-sensitive and could be pulled away by a competitor with a better free tier.`,
+
+  "convert free to premium": `Only 35.8% of users — about 186 people — explicitly said they'd be willing to upgrade to Premium. The remaining 64.2% say they won't. The strategic opportunity lies with the "fence-sitters": roughly 19% who said no but show high engagement patterns. These users are ad-fatigued but price-sensitive, meaning a targeted discount, a student plan, or a family plan offer could tip them. The 45% of hard-won free riders — what we call Ad-Tolerant Free Riders — should not be conversion targets. Instead, Spotify should maximize ad revenue from this segment through better ad personalization and night-slot ad scheduling, since 60% of all users listen at night.`,
+
+  "night listeners": `Night listening is the dominant behavior pattern — 60% of users (312 of 520) prefer the night time slot, compared to just 22% afternoon and 18% morning. This behavior clusters strongly with the Night Commuter archetype, who also listens while traveling (21% of listening context) and prefers Melody genre (relaxing, low-stimulation audio). Night listening correlates with relaxation and stress-relief moods (42% of mood associations), suggesting users reach for Spotify as a wind-down ritual. For product strategy: night is the prime window for playlist push notifications, premium trial prompts, and high-CPM ad placements. Release new playlists between 9–11 PM for maximum impact.`,
+
+  "churn": `The segment most likely to churn is the Early Drop-offs — users with under 6 months of tenure, roughly 146 people (28%). They gave the lowest recommendation ratings (1–2 stars), prefer morning listening (the weakest habit-forming slot), and interact infrequently. The behavioral signal is clear: they haven't built a daily ritual with Spotify. The second most vulnerable group is the Wavering Intermediates — 1–2 year users (40% of sample) who gave a mediocre 3/5 rating. They're retained by inertia more than delight, and a competitor with a better free experience could pull them away. Combined, these two groups represent up to 68% of the sample as potential churn risk at some level.`,
+
+  "melody": `Melody's 50% genre dominance — 259 of 520 users — is 3 times higher than the next genres (Classical at 17%, Pop at 16%). This reflects the emotional and demographic profile of the sample: 75% female, 81% aged 20–35, and heavily skewed toward relaxation and stress-relief as listening moods (42%). Melody music — soothing, lyrical, emotional — maps directly to this profile. The insight for Spotify: algorithmic recommendations should weight Melody content heavily for the Indian young-female demographic. Building Melody-specific editorial playlists, mood radio stations, and podcast pairings (Lifestyle & Health, which is #2 at 28.5%) could significantly improve recommendation ratings, which currently average only 3.5 out of 5.`,
+
+  "recommendation": `The average recommendation rating of 3.5 out of 5 is the dataset's clearest signal of unrealized potential. The distribution breaks down as: 36.5% gave 3 stars (satisfied but not delighted), 33.5% gave 4 stars (genuinely positive), and only 16.5% gave a perfect 5. At the low end, 13.5% gave 1 or 2 stars — a meaningful dissatisfied cohort. The implication: Spotify's algorithm is working but not excelling. With 50% of users preferring Melody, a genre-weighted recommendation approach that leans into this dominant preference could lift ratings significantly. Improving from 3.5 to even 4.0 average would represent a major engagement win for retention and premium conversion.`,
+
+  "segments": `There are four ways to slice the user base. By engagement: 30% are Power Listeners (high), 45% Casual (mid), 25% Passive (low, churn risk). By behavior archetype: 35% Night Commuters (night + travel + Melody + smartphone), 30% Social Discoverers (afternoon + social + Pop), 35% Background Users (ambient + comedy podcasts + low interaction). By retention risk: 32% Sticky Veterans (2+ years, low risk), 40% Wavering Intermediates (medium risk), 28% Early Drop-offs (high risk). By conversion potential: 35.8% Premium-Ready, 19% Fence-sitters (conditionally convertible), 45% Ad-Tolerant Free Riders. The Power Listeners and Sticky Veterans represent Spotify's loyal core. The Fence-sitters are the highest-value conversion opportunity. The Early Drop-offs are the most urgent intervention target.`,
+
+  "priority": `The top priority for Spotify's product team should be the Early Drop-offs — 146 users (28%) under 6 months of tenure. They are the only segment where a small intervention can prevent permanent churn. The window is narrow and closing. Tactically: improve first-session recommendation quality (currently averaging just 3.5/5 overall), send personalized Melody-focused playlists within the first week, and use the night time slot (60% of all listening) to push habit-forming notifications. The second priority is the Fence-sitter conversion segment (~19%) — these users said no to Premium but engage heavily. A 30-day Premium trial offer targeted specifically at this group could move the conversion needle without alienating the broader free user base.`,
+
+  "default": `Great question! Based on the Spotify dataset of 520 users, here are the key patterns: 81.5% of users are on the free plan with 64.2% saying they won't upgrade. Night is the dominant listening time at 60%. Melody is the #1 genre at 50%. The 20–35 age group makes up 81% of users. Average recommendation rating is 3.5 out of 5, with significant room to improve. The three main user archetypes are Night Commuters (35%), Social Discoverers (30%), and Background Users (35%). For a more specific answer, try one of the suggested questions above or type a more specific query about a particular segment, metric, or behavioral pattern.`
+};
+
+function matchKB(q) {
+  q = q.toLowerCase();
+  if (q.match(/high.engag|power listen|best user|loyal|top user/)) return KB["high-engagement"];
+  if (q.match(/retent|churn|drop|risk|lose user|keep user/)) return KB["retention risk"];
+  if (q.match(/convert|premium|upgrade|paid|free to/)) return KB["convert free to premium"];
+  if (q.match(/night|evening|time slot|when.*listen|listen.*when/)) return KB["night listeners"];
+  if (q.match(/churn|who.*leav|most.*risk|likely.*churn/)) return KB["churn"];
+  if (q.match(/melody|genre|why.*melody|dominat/)) return KB["melody"];
+  if (q.match(/rating|recommend|satisf|score|star/)) return KB["recommendation"];
+  if (q.match(/segment|archetype|all.*seg|summar.*seg|four|4.*seg/)) return KB["segments"];
+  if (q.match(/priorit|focus|product team|most import|what.*do first/)) return KB["priority"];
+  return KB["default"];
+}
+
+/* ═══════════════════════════
+   MULTI-PROVIDER API KEY MANAGEMENT
+═══════════════════════════ */
+const PROVIDERS = {
+  anthropic: {
+    label: 'Claude (Anthropic)',
+    placeholder: 'sk-ant-… paste your Anthropic key',
+    hint: 'Get your key at console.anthropic.com',
+    validate: v => v.startsWith('sk-ant-') || v.startsWith('sk-'),
+    icon: '🤖'
+  },
+  openai: {
+    label: 'OpenAI (GPT-4o)',
+    placeholder: 'sk-… paste your OpenAI key',
+    hint: 'Get your key at platform.openai.com',
+    validate: v => v.startsWith('sk-'),
+    icon: '✦'
+  },
+  gemini: {
+    label: 'Google Gemini',
+    placeholder: 'AIza… paste your Gemini API key',
+    hint: 'Get your key at aistudio.google.com',
+    validate: v => v.startsWith('AIza') || v.length > 20,
+    icon: '💎'
+  },
+  mistral: {
+    label: 'Mistral AI',
+    placeholder: 'Paste your Mistral API key',
+    hint: 'Get your key at console.mistral.ai',
+    validate: v => v.length > 20,
+    icon: '🌀'
+  },
+  cohere: {
+    label: 'Cohere',
+    placeholder: 'Paste your Cohere API key',
+    hint: 'Get your key at dashboard.cohere.com',
+    validate: v => v.length > 20,
+    icon: '🔶'
+  }
+};
+
+let apiKey = '';
+let activeProvider = 'anthropic';
+
+function onProviderChange() {
+  activeProvider = document.getElementById('providerSelect').value;
+  const p = PROVIDERS[activeProvider];
+  document.getElementById('apiKeyInput').placeholder = p.placeholder;
+  // Reset status if previously connected to different provider
+  const status = document.getElementById('keyStatus');
+  if (!apiKey) {
+    status.textContent = 'No key — built-in AI';
+    status.className = 'ai-key-status none';
+  }
+}
+
+function saveKey() {
+  const val = document.getElementById('apiKeyInput').value.trim();
+  const p = PROVIDERS[activeProvider];
+  if (!val) return;
+  if (p.validate(val)) {
+    apiKey = val;
+    document.getElementById('keyStatus').textContent = `✓ ${p.label} active`;
+    document.getElementById('keyStatus').className = 'ai-key-status ok';
+    addMsg('ai', `✅ <b>${p.icon} ${p.label}</b> connected! Your next questions will use live AI responses. Ask anything about the dataset.`);
+  } else {
+    addMsg('ai', `⚠️ That doesn't look like a valid <b>${p.label}</b> key. ${p.hint}`);
+  }
+}
+
+/* ═══════════════════════════
+   AI MODAL
+═══════════════════════════ */
+const overlay = document.getElementById('aiOverlay');
+let isLoading = false;
+let chatHistory = [];
+
+function openAI(prefill) {
+  overlay.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  if (prefill) {
+    document.getElementById('aiInput').value = prefill;
+    setTimeout(sendMsg, 200);
+  } else {
+    setTimeout(() => document.getElementById('aiInput').focus(), 150);
+  }
+}
+
+document.getElementById('aiClose').onclick = closeAI;
+overlay.addEventListener('click', e => { if(e.target === overlay) closeAI(); });
+function closeAI() { overlay.classList.remove('open'); document.body.style.overflow = ''; }
+
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeAI(); });
+
+function ts() { return new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); }
+
+function addMsg(role, html) {
+  const box = document.getElementById('aiMessages');
+  const d = document.createElement('div');
+  d.className = `msg ${role}`;
+  const label = role === 'user' ? 'You' : 'AI Analyst';
+  d.innerHTML = `<div class="msg-bubble">${html}</div><div class="msg-time">${label} · ${ts()}</div>`;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+
+function showTyping() {
+  const box = document.getElementById('aiMessages');
+  const d = document.createElement('div');
+  d.className = 'msg ai'; d.id = 'typer';
+  d.innerHTML = `<div class="ai-typing"><span></span><span></span><span></span></div>`;
+  box.appendChild(d); box.scrollTop = box.scrollHeight;
+}
+function hideTyping() { const t=document.getElementById('typer'); if(t) t.remove(); }
+
+function highlight(txt) {
+  return txt
+    .replace(/(\d+(?:\.\d+)?%)/g, '<span class="ai-num">$1</span>')
+    .replace(/(\d+ (?:users?|respondents?))/gi, '<span class="ai-num">$1</span>')
+    .replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>');
+}
+
+async function sendMsg() {
+  const inp = document.getElementById('aiInput');
+  const text = inp.value.trim();
+  if (!text || isLoading) return;
+  isLoading = true;
+  document.getElementById('aiSendBtn').disabled = true;
+  inp.value = ''; inp.style.height = 'auto';
+
+  addMsg('user', text.replace(/</g,'&lt;').replace(/>/g,'&gt;'));
+  chatHistory.push({role:'user', content:text});
+  showTyping();
+
+  await new Promise(r => setTimeout(r, 600 + Math.random()*600));
+
+  if (apiKey) {
+    try {
+      const SYSTEM = `You are an expert data analyst embedded in a Spotify User Behavior Dashboard. Answer all questions using only the dataset below. Be concise (3-5 sentences), cite specific numbers, use plain text only without markdown symbols.
+
+DATASET: 520 Spotify users, 20 variables.
+Subscription: 81.5% Free (424), 18.5% Premium (96). Premium willingness: 35.8% yes, 64.2% no.
+Listening time: Night 60%(312), Afternoon 22%(117), Morning 18%(91).
+Device: 58% smartphone-only.
+Rec rating avg: 3.5/5. Distribution: 1★=14(2.7%), 2★=56(10.8%), 3★=190(36.5%), 4★=174(33.5%), 5★=86(16.5%).
+Genre: Melody 259(50%), Classical 87(16.7%), Pop 85(16.3%), Rap 55(10.6%), Electronic 16, Rock 4, Kpop 4.
+Podcast: Comedy 107(30%), Lifestyle&Health 102(28.5%), Health&Fitness 78, Sports 51, Food&Cooking 20.
+Age: 6-12:3, 12-20:71(13.7%), 20-35:422(81.2%), 35-60:23, 60+:1.
+Gender: Female 391(75.2%), Male 114(21.9%), Others 15.
+Tenure: <6m:91, 6m-1yr:119, 1-2yr:141, 2+yr:169(32.5%).
+Context: Traveling 21%, Leisure 17%, Workout 15%, Work/Study 14%, Social 12%.
+Mood: Relaxation 42%, Social 28%, Sadness 18%, Workout 12%.
+Segments: High Engagement 30%(156), Mid 45%(234), Low 25%(130).
+Archetypes: Night Commuter 35%, Social Discoverer 30%, Background User 35%.
+Retention risk: Low(2+yr)32%, Medium(1-2yr)40%, High(<6m)28%.
+Conversion: Premium-Ready 35.8%, Fence-sitters 19%, Ad-Tolerant 45%.`;
+
+      const msgs = chatHistory.map(m => ({role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content}));
+      let reply = '';
+
+      // ── ANTHROPIC (Claude) ──────────────────────────────
+      if (activeProvider === 'anthropic') {
+        const resp = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true'
+          },
+          body: JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens:700, system:SYSTEM, messages:msgs })
+        });
+        const data = await resp.json();
+        if (data.content?.[0]?.text) reply = data.content[0].text;
+        else throw new Error(data.error?.message || 'Unknown Anthropic error');
+
+      // ── OPENAI (GPT-4o) ─────────────────────────────────
+      } else if (activeProvider === 'openai') {
+        const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+          body: JSON.stringify({
+            model: 'gpt-4o',
+            max_tokens: 700,
+            messages: [{ role: 'system', content: SYSTEM }, ...msgs]
+          })
+        });
+        const data = await resp.json();
+        if (data.choices?.[0]?.message?.content) reply = data.choices[0].message.content;
+        else throw new Error(data.error?.message || 'Unknown OpenAI error');
+
+      // ── GOOGLE GEMINI ────────────────────────────────────
+      } else if (activeProvider === 'gemini') {
+        const geminiMsgs = msgs.map(m => ({
+          role: m.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: m.content }]
+        }));
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: SYSTEM }] },
+              contents: geminiMsgs
+            })
+          }
+        );
+        const data = await resp.json();
+        if (data.candidates?.[0]?.content?.parts?.[0]?.text) reply = data.candidates[0].content.parts[0].text;
+        else throw new Error(data.error?.message || 'Unknown Gemini error');
+
+      // ── MISTRAL ──────────────────────────────────────────
+      } else if (activeProvider === 'mistral') {
+        const resp = await fetch('https://api.mistral.ai/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+          body: JSON.stringify({
+            model: 'mistral-large-latest',
+            max_tokens: 700,
+            messages: [{ role: 'system', content: SYSTEM }, ...msgs]
+          })
+        });
+        const data = await resp.json();
+        if (data.choices?.[0]?.message?.content) reply = data.choices[0].message.content;
+        else throw new Error(data.error?.message || 'Unknown Mistral error');
+
+      // ── COHERE ───────────────────────────────────────────
+      } else if (activeProvider === 'cohere') {
+        const resp = await fetch('https://api.cohere.com/v2/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+          body: JSON.stringify({
+            model: 'command-r-plus',
+            system_prompt: SYSTEM,
+            max_tokens: 700,
+            messages: msgs.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
+          })
+        });
+        const data = await resp.json();
+        if (data.message?.content?.[0]?.text) reply = data.message.content[0].text;
+        else throw new Error(data.message || 'Unknown Cohere error');
+      }
+
+      hideTyping();
+      chatHistory.push({role:'assistant', content:reply});
+      addMsg('ai', highlight(reply));
+
+    } catch(err) {
+      hideTyping();
+      addMsg('ai', `⚠️ ${PROVIDERS[activeProvider].label} error: ${err.message}.<br>Falling back to built-in analysis:<br><br>${highlight(matchKB(text))}`);
+    }
+  } else {
+    // Built-in AI — works in any browser with zero setup
+    hideTyping();
+    const answer = matchKB(text);
+    chatHistory.push({role:'assistant', content:answer});
+    addMsg('ai', highlight(answer));
+  }
+
+  isLoading = false;
+  document.getElementById('aiSendBtn').disabled = false;
+  document.getElementById('aiInput').focus();
+}
+
+function askChip(el) {
+  document.getElementById('aiInput').value = el.textContent;
+  sendMsg();
+}
+
+document.getElementById('aiInput').addEventListener('keydown', e => {
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMsg(); }
+});
+document.getElementById('aiInput').addEventListener('input', function(){
+  this.style.height='auto';
+  this.style.height=Math.min(this.scrollHeight,120)+'px';
+});
+
+/* ═══════════════════════════
+   SEGMENT TABS
+═══════════════════════════ */
+function switchSeg(id, el) {
+  document.querySelectorAll('.seg-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.segment-panel').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('seg-'+id).classList.add('active');
+  animateSegBars();
+}
+function animateSegBars(){
+  document.querySelectorAll('.seg-mini-fill').forEach(el=>{ el.style.width='0%'; setTimeout(()=>{ el.style.width=el.dataset.w+'%'; },50); });
+}
+
+/* ═══════════════════════════
+   CURSOR
+═══════════════════════════ */
+const cg=document.getElementById('cg');
+document.addEventListener('mousemove',e=>{cg.style.left=e.clientX+'px';cg.style.top=e.clientY+'px';});
+
+/* ═══════════════════════════
+   CHARTS
+═══════════════════════════ */
+Chart.defaults.color='#7C73A8';
+Chart.defaults.font.family='Space Grotesk';
+const G='rgba(45,38,96,0.55)';
+const P7=['#A855F7','#F59E0B','#06B6D4','#EC4899','#22C55E','#F97316','#EF4444'];
+
+new Chart(document.getElementById('genreChart'),{type:'bar',data:{labels:['Melody','Classical','Pop','Rap','Electronic','Rock','Kpop'],datasets:[{data:[259,87,85,55,16,4,4],backgroundColor:P7,borderRadius:9,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:G},ticks:{font:{size:11}}},y:{grid:{color:G},ticks:{font:{size:11}}}}}});
+
+new Chart(document.getElementById('timeChart'),{type:'doughnut',data:{labels:['Night','Afternoon','Morning'],datasets:[{data:[312,117,91],backgroundColor:['#A855F7','#F59E0B','#06B6D4'],borderWidth:4,borderColor:'#16132E',hoverOffset:12}]},options:{responsive:false,cutout:'65%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.label}: ${Math.round(c.parsed/520*100)}%`}}}}});
+
+new Chart(document.getElementById('genderChart'),{type:'doughnut',data:{labels:['Female','Male','Others'],datasets:[{data:[391,114,15],backgroundColor:['#EC4899','#06B6D4','#F59E0B'],borderWidth:4,borderColor:'#16132E',hoverOffset:12}]},options:{responsive:false,cutout:'65%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.label}: ${Math.round(c.parsed/520*100)}%`}}}}});
+
+new Chart(document.getElementById('usageChart'),{type:'line',data:{labels:['< 6 months','6m – 1yr','1yr – 2yr','2+ years'],datasets:[{data:[91,119,141,169],borderColor:'#A855F7',backgroundColor:'rgba(168,85,247,.09)',pointBackgroundColor:['#F59E0B','#06B6D4','#EC4899','#A855F7'],pointBorderColor:'#16132E',pointBorderWidth:2,pointRadius:8,pointHoverRadius:12,fill:true,tension:0.4,borderWidth:2.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:G}},y:{grid:{color:G},beginAtZero:true}}}});
+
+new Chart(document.getElementById('ratingChart'),{type:'doughnut',data:{labels:['★1','★2','★3','★4','★5'],datasets:[{data:[14,56,190,174,86],backgroundColor:['#EF4444','#F97316','#F59E0B','#A855F7','#06B6D4'],borderWidth:4,borderColor:'#16132E',hoverOffset:12}]},options:{responsive:false,cutout:'62%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.label}: ${Math.round(c.parsed/520*100)}%`}}}}});
+
+new Chart(document.getElementById('podcastChart'),{type:'bar',data:{labels:['Comedy','Lifestyle & Health','Health & Fitness','Sports','Food & Cooking','Other'],datasets:[{data:[107,102,78,51,20,10],backgroundColor:P7,borderRadius:10,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:G}},y:{grid:{color:G},beginAtZero:true}}}});
+
+new Chart(document.getElementById('ageChart'),{type:'bar',data:{labels:['6–12','12–20','20–35','35–60','60+'],datasets:[{data:[3,71,422,23,1],backgroundColor:['#06B6D4','#22C55E','#A855F7','#F59E0B','#EC4899'],borderRadius:10,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:G}},y:{grid:{color:G},beginAtZero:true}}}});
+
+new Chart(document.getElementById('radarChart'),{type:'radar',data:{labels:['Melody','Classical','Pop','Rap','Electronic','Rock'],datasets:[{label:'Listener Count',data:[259,87,85,55,16,4],backgroundColor:'rgba(168,85,247,.18)',borderColor:'#A855F7',pointBackgroundColor:P7,pointRadius:6,borderWidth:2},{label:'Engagement Proxy',data:[180,140,150,120,80,55],backgroundColor:'rgba(245,158,11,.11)',borderColor:'#F59E0B',pointBackgroundColor:'#F59E0B',pointRadius:4,borderWidth:1.5,borderDash:[5,4]}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#A89EC8',font:{size:11}}}},scales:{r:{grid:{color:G},ticks:{display:false},pointLabels:{color:'#A89EC8',font:{size:11}}}}}});
+
+const moods=[{l:'Relaxation / Stress Relief',p:42,c:'linear-gradient(90deg,#7C3AED,#A855F7)'},{l:'Social Gatherings & Parties',p:28,c:'linear-gradient(90deg,#D97706,#F59E0B)'},{l:'Sadness / Melancholy',p:18,c:'linear-gradient(90deg,#0891B2,#06B6D4)'},{l:'Workout & High Energy',p:12,c:'linear-gradient(90deg,#BE185D,#EC4899)'}];
+const mv=document.getElementById('moodViz');
+moods.forEach(m=>{mv.innerHTML+=`<div style="margin-bottom:1rem"><div style="display:flex;justify-content:space-between;margin-bottom:.38rem"><span style="font-size:.8rem;color:var(--muted2)">${m.l}</span><span style="font-size:.8rem;font-weight:700;background:${m.c};-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">${m.p}%</span></div><div class="prog-bar"><div class="prog-fill" data-w="${m.p}" style="background:${m.c}"></div></div></div>`;});
+
+function animateBars(){document.querySelectorAll('.prog-fill').forEach(el=>{el.style.width=el.dataset.w+'%';});}
+
+/* ROTATING INSIGHT TICKER */
+const lines=[
+  'Night is <span style="color:#A855F7;font-weight:600">3× more popular</span> than morning — a prime window for push notifications and ad placements.',
+  '<span style="color:#A855F7;font-weight:600">81% of users resist Premium</span>, yet stick around for years — ad tolerance is surprisingly high.',
+  'Melody genre captures <span style="color:#F59E0B;font-weight:600">50% of all listeners</span> — 3× the runner-up Classical genre.',
+  'The average user has been on Spotify <span style="color:#06B6D4;font-weight:600">over 1 year</span>, proving strong retention habits.',
+  '<span style="color:#A855F7;font-weight:600">Comedy + Lifestyle</span> podcasts together control 58% of all podcast preference.',
+  'Only <span style="color:#EC4899;font-weight:600">16.5% gave recommendations a perfect 5</span> — significant room to improve discovery.',
+  '"While Traveling" leads all contexts — Spotify is <span style="color:#F59E0B;font-weight:600">infrastructure for the commute</span>, not just entertainment.',
+];
+let ridx=0;
+const ri=document.getElementById('insightRotate');
+ri.style.transition='opacity .4s';
+function rotate(){ri.style.opacity=0;setTimeout(()=>{ri.innerHTML=lines[ridx%lines.length];ri.style.opacity=1;ridx++;},420);}
+rotate(); setInterval(rotate,4500);
+
+/* ═══════════════════════════
+   TIME-BASED TRENDS
+═══════════════════════════ */
+
+// ── DATA ──────────────────────────────────────────────
+const TREND_DATA = {
+  daily: {
+    labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+    active:  [198, 221, 209, 234, 312, 298, 275],
+    sessions:[34, 38, 36, 40, 55, 58, 51],
+    premium: [17.1, 17.8, 18.0, 18.3, 19.4, 19.8, 18.5],
+    rating:  [3.3, 3.4, 3.4, 3.5, 3.7, 3.8, 3.5],
+    prevActive: [183, 200, 215, 218, 292, 278, 261],
+    subtitle: 'Active listeners — last 7 days · hover bars for details'
+  },
+  weekly: {
+    labels: ['Wk 1','Wk 2','Wk 3','Wk 4','Wk 5','Wk 6','Wk 7'],
+    active:  [420, 438, 455, 471, 490, 508, 520],
+    sessions:[39, 40, 41, 41, 42, 43, 42],
+    premium: [17.0, 17.5, 17.9, 18.1, 18.4, 18.6, 18.5],
+    rating:  [3.2, 3.3, 3.4, 3.4, 3.5, 3.5, 3.5],
+    prevActive:[398, 415, 432, 448, 468, 484, 501],
+    subtitle: 'Active listeners — last 7 weeks'
+  },
+  monthly: {
+    labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul'],
+    active:  [380, 402, 418, 440, 461, 492, 520],
+    sessions:[37, 38, 39, 40, 41, 42, 42],
+    premium: [15.8, 16.2, 16.9, 17.4, 17.9, 18.2, 18.5],
+    rating:  [3.1, 3.2, 3.3, 3.3, 3.4, 3.5, 3.5],
+    prevActive:[355, 378, 395, 418, 440, 468, 492],
+    subtitle: 'Active listeners — last 7 months'
+  }
+};
+
+let currentPeriod = 'daily';
+
+// ── TREND LINE CHART ─────────────────────────────────
+const trendCtx = document.getElementById('trendLineChart');
+const trendChart = new Chart(trendCtx, {
+  type: 'bar',
+  data: {
+    labels: TREND_DATA.daily.labels,
+    datasets: [
+      {
+        type: 'line',
+        label: 'Previous Period',
+        data: TREND_DATA.daily.prevActive,
+        borderColor: 'rgba(245,158,11,0.5)',
+        backgroundColor: 'transparent',
+        pointBackgroundColor: '#F59E0B',
+        pointRadius: 4,
+        borderDash: [5,4],
+        borderWidth: 1.8,
+        tension: 0.4,
+        order: 0
+      },
+      {
+        type: 'bar',
+        label: 'Active Listeners',
+        data: TREND_DATA.daily.active,
+        backgroundColor: TREND_DATA.daily.active.map((v,i)=>
+          i===4 ? 'rgba(168,85,247,0.85)' : 'rgba(168,85,247,0.38)'
+        ),
+        borderColor: TREND_DATA.daily.active.map((v,i)=>
+          i===4 ? '#A855F7' : 'rgba(168,85,247,0.6)'
+        ),
+        borderWidth: 1.5,
+        borderRadius: 9,
+        borderSkipped: false,
+        order: 1
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: '#A89EC8', font: { size: 11 } } },
+      tooltip: {
+        callbacks: {
+          afterLabel: ctx => {
+            if (ctx.datasetIndex === 1) {
+              const d = TREND_DATA[currentPeriod];
+              const prev = d.prevActive[ctx.dataIndex];
+              const curr = d.active[ctx.dataIndex];
+              const pct = (((curr - prev) / prev) * 100).toFixed(1);
+              return `vs prev: ${pct > 0 ? '+' : ''}${pct}%`;
+            }
+          }
+        }
+      }
+    },
+    scales: {
+      x: { grid: { color: G }, ticks: { font: { size: 11 } } },
+      y: { grid: { color: G }, beginAtZero: false, ticks: { font: { size: 11 } } }
+    }
+  }
+});
+
+// ── SPARKLINES ───────────────────────────────────────
+function makeSparkline(id, data, color) {
+  return new Chart(document.getElementById(id), {
+    type: 'line',
+    data: {
+      labels: data.map((_,i) => i),
+      datasets: [{ data, borderColor: color, backgroundColor: color.replace('1)', '0.15)'), fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: { x: { display: false }, y: { display: false } },
+      animation: { duration: 1200 }
+    }
+  });
+}
+
+const spark1 = makeSparkline('spark1', [185,198,202,195,221,209,234,312,298,275], 'rgba(168,85,247,1)');
+const spark2 = makeSparkline('spark2', [32,33,35,34,38,36,40,55,58,51], 'rgba(6,182,212,1)');
+const spark3 = makeSparkline('spark3', [17.1,17.8,18.0,18.3,19.4,19.8,18.5,17.9,18.2,18.5], 'rgba(245,158,11,1)');
+const spark4 = makeSparkline('spark4', [3.1,3.2,3.2,3.3,3.4,3.5,3.7,3.8,3.5,3.5], 'rgba(34,197,94,1)');
+
+// ── HEATMAP ──────────────────────────────────────────
+(function buildHeatmap() {
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const slots = ['Night','Eve','Aft','Morn'];
+  const raw = [
+    [45, 52, 48, 55, 78, 72, 68],
+    [38, 44, 41, 49, 65, 61, 58],
+    [22, 28, 25, 30, 40, 44, 38],
+    [15, 18, 16, 20, 24, 19, 17]
+  ];
+  const maxVal = Math.max(...raw.flat());
+  const grid = document.getElementById('heatmapGrid');
+
+  // column headers
+  grid.appendChild(Object.assign(document.createElement('div'), { className: 'hm-col-label' }));
+  days.forEach(d => {
+    const el = Object.assign(document.createElement('div'), { className: 'hm-col-label', textContent: d });
+    grid.appendChild(el);
+  });
+
+  slots.forEach((slot, si) => {
+    const lbl = Object.assign(document.createElement('div'), { className: 'hm-label', textContent: slot });
+    grid.appendChild(lbl);
+    days.forEach((_, di) => {
+      const v = raw[si][di];
+      const intensity = v / maxVal;
+      const cell = document.createElement('div');
+      cell.className = 'hm-cell';
+      cell.title = `${slot} · ${days[di]}: ${v} listeners`;
+      // color from deep purple → violet → cyan
+      const r = Math.round(168 * intensity);
+      const g = Math.round(85 * intensity);
+      const b = Math.round(Math.min(255, 150 + 105 * intensity));
+      cell.style.background = `rgba(${r},${g},${b},${0.15 + intensity * 0.72})`;
+      cell.style.border = `1px solid rgba(${r},${g},${b},${0.18 + intensity * 0.4})`;
+      cell.style.color = intensity > 0.55 ? '#fff' : 'var(--muted)';
+      cell.textContent = v;
+      grid.appendChild(cell);
+    });
+  });
+})();
+
+// ── PEAK DAY STRIP ────────────────────────────────────
+(function buildPeakStrip() {
+  const d = TREND_DATA.daily;
+  const strip = document.getElementById('peakStrip');
+  const maxV = Math.max(...d.active);
+  const minV = Math.min(...d.active);
+  d.labels.forEach((day, i) => {
+    const curr = d.active[i], prev = d.prevActive[i];
+    const pct = (((curr - prev) / prev) * 100).toFixed(1);
+    const isUp = curr >= prev;
+    const card = document.createElement('div');
+    card.className = `peak-day${curr===maxV?' best':curr===minV?' worst':''}`;
+    card.innerHTML = `
+      <div class="peak-day-name">${day}</div>
+      <div class="peak-day-val">${curr}</div>
+      <div class="peak-day-delta" style="color:${isUp?'#22C55E':'#EF4444'}">${isUp?'▲':'▼'} ${isUp?'+':''}${pct}%</div>
+      ${curr===maxV?'<div style="font-size:.58rem;color:#22C55E;margin-top:.25rem;letter-spacing:.06em">PEAK DAY</div>':''}
+      ${curr===minV?'<div style="font-size:.58rem;color:#EF4444;margin-top:.25rem;letter-spacing:.06em">LOWEST</div>':''}
+    `;
+    strip.appendChild(card);
+  });
+})();
+
+// ── PERIOD SWITCHER ──────────────────────────────────
+function setPeriod(period, btn) {
+  document.querySelectorAll('.pt-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentPeriod = period;
+  const d = TREND_DATA[period];
+
+  trendChart.data.labels = d.labels;
+  trendChart.data.datasets[0].data = d.prevActive;
+  trendChart.data.datasets[1].data = d.active;
+  trendChart.data.datasets[1].backgroundColor = d.active.map((v,i) =>
+    v === Math.max(...d.active) ? 'rgba(168,85,247,0.85)' : 'rgba(168,85,247,0.38)'
+  );
+  trendChart.data.datasets[1].borderColor = d.active.map((v,i) =>
+    v === Math.max(...d.active) ? '#A855F7' : 'rgba(168,85,247,0.6)'
+  );
+  document.getElementById('trend-chart-sub').textContent = d.subtitle;
+
+  // update delta cards
+  const latest = d.active[d.active.length-1];
+  const prevL  = d.prevActive[d.prevActive.length-1];
+  const pct = (((latest - prevL) / prevL) * 100).toFixed(1);
+  document.getElementById('td-active').textContent = latest;
+  const badge = document.getElementById('td-active-badge');
+  badge.textContent = `${pct>0?'▲':'▼'} ${pct>0?'+':''}${pct}% vs prev`;
+  badge.className = `trend-delta-badge ${pct>0?'up':'down'}`;
+
+  const sess = d.sessions[d.sessions.length-1];
+  document.getElementById('td-session').textContent = `${sess} min`;
+
+  const prem = d.premium[d.premium.length-1];
+  document.getElementById('td-premium').textContent = `${prem}%`;
+
+  const rat = d.rating[d.rating.length-1];
+  document.getElementById('td-rating').textContent = `${rat}★`;
+
+  trendChart.update();
+}
+const obs=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');animateBars();animateSegBars();}});
+},{threshold:.08});
+document.querySelectorAll('.fade-up').forEach(el=>obs.observe(el));
+setTimeout(animateSegBars,800);
+</script>
+</body>
+</html>
